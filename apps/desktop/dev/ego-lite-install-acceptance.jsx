@@ -17,8 +17,6 @@ function Settings() {
 }
 
 async function verify(language, labels) {
-  localStorage.setItem('hh.desktop.language', language);
-  initializeLanguage();
   let state = { state: 'notInstalled' };
   let finishInstall;
   let opens = 0;
@@ -42,18 +40,25 @@ async function verify(language, labels) {
     },
   };
 
+  // The native bridge reads the language injected by the desktop host.
+  window.__hhDesktopLanguage = language;
+  initializeLanguage();
+
   const container = document.querySelector('#root');
   const root = createRoot(container);
   try {
     await act(async () => root.render(<Settings />));
-    const button = (label) =>
-      [...container.querySelectorAll('button')].find(
-        (candidate) => candidate.textContent === label,
-      );
     const view = () => container.querySelector('.settings-subpage');
     const progress = () => view()?.querySelector('[role="progressbar"]');
     const require = (condition, message) => {
       if (!condition) throw Error(`${language}: ${message}`);
+    };
+    const button = (label) => {
+      const found = [...container.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent === label,
+      );
+      require(found, `missing button "${label}" (rendered locale ${document.documentElement.lang})`);
+      return found;
     };
     const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 325)));
 
@@ -89,6 +94,8 @@ async function verify(language, labels) {
   }
 }
 
+// Exercise both native-host locales with Chrome configured for English.
+Object.defineProperty(navigator, 'language', { configurable: true, value: 'en-US' });
 await verify('en', {
   install: 'Install',
   downloading: 'Downloading',
